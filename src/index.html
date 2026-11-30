@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalLens | Civic Infrastructure Issue Reporter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
+          <!-- <span class="bg-emerald-500 text-slate-900 px-2 py-0.5 rounded text-sm font-extrabold">SDG 9</span> -->
+          <span>LocalLens</span>
+        </h1>
+        <p data-i18n="tagline" class="text-xs text-slate-300">Community Civic Infrastructure Reporting & Tracking</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Language Dropdown -->
+        <select id="langSelect" aria-label="Select Language"
+          class="bg-slate-800 text-white text-xs font-medium border border-slate-600 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="en">English</option>
+          <option value="hi">हिंदी (Hindi)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+        </select>
+
+        <span id="adminBadge" data-i18n="adminActive" class="hidden bg-amber-400 text-slate-900 text-xs font-bold px-2.5 py-1 rounded-full">
+          Admin Mode Active
+        </span>
+        <button id="toggleAdminModalBtn" data-i18n="adminLogin" class="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg transition">
+          Admin Login
+        </button>
+        <button id="logoutBtn" data-i18n="logout" class="hidden text-sm bg-rose-600 hover:bg-rose-500 px-3 py-1.5 rounded-lg transition">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Non-Emergency Disclaimer Banner -->
+  <div data-i18n="disclaimer" class="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs py-2 px-4 text-center">
+    Notice: For non-emergency neighborhood infrastructure issues only. For life-threatening emergencies, contact local emergency services immediately.
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto w-full px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow">
+
+    <!-- Left Column: Report Issue Form -->
+    <section class="lg:col-span-4">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h2 data-i18n="formTitle" class="text-lg font-bold text-slate-900 mb-1">Report an Issue</h2>
+        <p data-i18n="formSubtitle" class="text-xs text-slate-500 mb-4">Log a local problem in under 60 seconds—no account needed.</p>
+
+        <form id="issueForm" class="space-y-4">
+          <div>
+            <label for="title" data-i18n="labelTitle" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Issue Title *</label>
+            <input id="title" type="text" required maxlength="100" data-i18n-placeholder="placeholderTitle" placeholder="e.g., Flickering streetlight near Gate 2"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label for="category" data-i18n="labelCategory" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Category *</label>
+            <select id="category" required
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Streetlight" data-i18n="catStreetlight">Streetlight / Electrical</option>
+              <option value="Pothole" data-i18n="catPothole">Road Pothole / Damage</option>
+              <option value="Sanitation" data-i18n="catSanitation">Garbage / Sanitation</option>
+              <option value="Water/Drainage" data-i18n="catWater">Water Leak / Drainage</option>
+              <option value="Other" data-i18n="catOther">Other Infrastructure</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="location" data-i18n="labelLocation" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Ward / Landmark Location *</label>
+            <input id="location" type="text" required maxlength="120" data-i18n-placeholder="placeholderLocation" placeholder="e.g., Ward 14, 4th Cross Main Road"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label for="description" data-i18n="labelDescription" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Description *</label>
+            <textarea id="description" rows="3" required maxlength="500" data-i18n-placeholder="placeholderDescription" placeholder="Briefly describe severity or safety impact..."
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+
+          <div>
+            <label for="photo" data-i18n="labelPhoto" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Photo Evidence (Optional, Max 5MB)</label>
+            <input id="photo" type="file" accept="image/jpeg,image/png,image/webp"
+              class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+          </div>
+
+          <button type="submit" id="submitBtn" data-i18n="submitBtn"
+            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg text-sm transition shadow-sm">
+            Submit Report
+          </button>
+
+          <p id="formFeedback" class="text-xs text-center font-medium hidden"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Community Feed & Metrics -->
+    <section class="lg:col-span-8 space-y-6">
+      <!-- Live Summary Counters -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p data-i18n="statTotalLabel" class="text-xs text-slate-500 font-medium">Total Reports</p>
+          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p data-i18n="statProgressLabel" class="text-xs text-amber-600 font-medium">In Progress</p>
+          <p id="statProgress" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p data-i18n="statResolvedLabel" class="text-xs text-emerald-600 font-medium">Resolved</p>
+          <p id="statResolved" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <h2 data-i18n="feedTitle" class="font-bold text-slate-900 text-base">Live Neighborhood Feed</h2>
+        <div class="flex flex-wrap gap-2">
+          <select id="filterCategory" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+            <option value="All" data-i18n="allCategories">All Categories</option>
+            <option value="Streetlight" data-i18n="catShortStreetlight">Streetlight</option>
+            <option value="Pothole" data-i18n="catShortPothole">Pothole</option>
+            <option value="Sanitation" data-i18n="catShortSanitation">Sanitation</option>
+            <option value="Water/Drainage" data-i18n="catShortWater">Water/Drainage</option>
+            <option value="Other" data-i18n="catShortOther">Other</option>
+          </select>
+
+          <select id="filterStatus" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+            <option value="All" data-i18n="allStatuses">All Statuses</option>
+            <option value="Submitted" data-i18n="statusSubmitted">Submitted</option>
+            <option value="In Progress" data-i18n="statusInProgress">In Progress</option>
+            <option value="Resolved" data-i18n="statusResolved">Resolved</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Issues List Container -->
+      <div id="issuesContainer" class="space-y-4">
+        <p data-i18n="loadingText" class="text-sm text-slate-500 text-center py-8">Loading community reports...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Admin Login Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 data-i18n="modalTitle" class="font-bold text-slate-900">Municipal Admin Login</h3>
+        <button id="closeAdminModalBtn" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label for="adminEmail" data-i18n="modalEmail" class="block text-xs font-semibold text-slate-600 mb-1">Admin Email</label>
+          <input id="adminEmail" type="email" required placeholder="admin@locallens.org"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="adminPassword" data-i18n="modalPassword" class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <input id="adminPassword" type="password" required placeholder="••••••••"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-600 hidden"></p>
+        <button type="submit" data-i18n="modalSignIn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2 rounded-lg text-sm">
+          Sign In as Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
