@@ -3,39 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Report and track non-emergency neighborhood infrastructure issues." />
+  <meta name="theme-color" content="#0f172a" />
   <title>LocalLens | Civic Infrastructure Issue Reporter</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230f172a'/%3E%3Ccircle cx='14' cy='14' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 19l7 7' stroke='white' stroke-width='3' stroke-linecap='square'/%3E%3Crect x='12' y='12' width='4' height='4' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+    }
+    :focus-visible {
+      outline: 3px solid #f59e0b;
+      outline-offset: 2px;
+    }
+    input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline-offset: 0;
+      box-shadow: inset 0 0 0 2px #0f172a;
+    }
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    button[aria-busy="true"]::before {
+      content: "";
+      display: inline-block;
+      width: 0.875rem;
+      height: 0.875rem;
+      margin-right: 0.5rem;
+      vertical-align: -0.125rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+      .spinner, button[aria-busy="true"]::before { animation: none; }
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-stone-100 text-slate-900 min-h-screen flex flex-col antialiased">
+
+  <a data-page-region data-i18n="skipLink" href="#mainContent"
+    class="sr-only focus:not-sr-only focus:block focus:bg-amber-300 focus:text-slate-900 focus:px-4 focus:py-2 focus:font-semibold">Skip to main content</a>
 
   <!-- Top Navbar -->
-  <header class="bg-slate-900 text-white shadow-md">
+  <header data-page-region class="bg-slate-900 text-white border-b-4 border-blue-700">
     <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
-          <!-- <span class="bg-emerald-500 text-slate-900 px-2 py-0.5 rounded text-sm font-extrabold">SDG 9</span> -->
-          <span>LocalLens</span>
-        </h1>
-        <p data-i18n="tagline" class="text-xs text-slate-300">Community Civic Infrastructure Reporting & Tracking</p>
+      <div class="flex items-center gap-3 min-w-0">
+        <svg class="w-10 h-10 shrink-0" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="4" fill="#ffffff" />
+          <circle cx="14" cy="14" r="7" fill="none" stroke="#0f172a" stroke-width="3" />
+          <path d="M19 19l7 7" stroke="#0f172a" stroke-width="3" stroke-linecap="square" />
+          <rect x="12" y="12" width="4" height="4" fill="#d97706" />
+        </svg>
+        <div class="min-w-0">
+          <h1 class="text-2xl font-bold tracking-tight leading-tight">LocalLens</h1>
+          <p data-i18n="tagline" class="text-sm text-slate-300">Community Civic Infrastructure Reporting & Tracking</p>
+        </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <!-- Language Dropdown -->
-        <select id="langSelect" aria-label="Select Language"
-          class="bg-slate-800 text-white text-xs font-medium border border-slate-600 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        <select id="langSelect" data-i18n-aria="selectLanguage" aria-label="Select language"
+          class="bg-slate-900 text-white text-sm font-medium border border-slate-400 rounded px-3 py-2">
           <option value="en">English</option>
           <option value="hi">हिंदी (Hindi)</option>
           <option value="kn">ಕನ್ನಡ (Kannada)</option>
         </select>
 
-        <span id="adminBadge" data-i18n="adminActive" class="hidden bg-amber-400 text-slate-900 text-xs font-bold px-2.5 py-1 rounded-full">
+        <span id="adminBadge" data-i18n="adminActive" class="hidden bg-amber-300 text-slate-900 text-xs font-bold px-2.5 py-1.5 rounded-sm">
           Admin Mode Active
         </span>
-        <button id="toggleAdminModalBtn" data-i18n="adminLogin" class="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg transition">
+        <button type="button" id="toggleAdminModalBtn" data-i18n="adminLogin"
+          class="text-sm font-semibold bg-white text-slate-900 hover:bg-slate-200 border border-white px-4 py-2 rounded transition-colors">
           Admin Login
         </button>
-        <button id="logoutBtn" data-i18n="logout" class="hidden text-sm bg-rose-600 hover:bg-rose-500 px-3 py-1.5 rounded-lg transition">
+        <button type="button" id="logoutBtn" data-i18n="logout"
+          class="hidden text-sm font-semibold bg-transparent text-white border border-white hover:bg-white hover:text-slate-900 px-4 py-2 rounded transition-colors disabled:opacity-60">
           Logout
         </button>
       </div>
@@ -43,30 +97,41 @@
   </header>
 
   <!-- Non-Emergency Disclaimer Banner -->
-  <div data-i18n="disclaimer" class="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs py-2 px-4 text-center">
-    Notice: For non-emergency neighborhood infrastructure issues only. For life-threatening emergencies, contact local emergency services immediately.
+  <div data-page-region class="bg-amber-100 border-b-2 border-amber-500 text-slate-900">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="flex items-start gap-3 flex-1 min-w-[16rem]">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3 2 21h20L12 3Z" />
+          <path d="M12 10v5M12 18h.01" stroke-linecap="round" />
+        </svg>
+        <p data-i18n="disclaimer" class="text-sm font-medium">Notice: For non-emergency neighborhood infrastructure issues only. For life-threatening emergencies, dial 112 immediately.</p>
+      </div>
+      <a href="tel:112" data-i18n="call112" class="text-sm font-bold bg-slate-900 text-white hover:bg-slate-700 px-4 py-2 rounded transition-colors">Call 112</a>
+    </div>
   </div>
 
   <!-- Main Content -->
-  <main class="max-w-6xl mx-auto w-full px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow">
+  <main data-page-region id="mainContent" tabindex="-1" class="max-w-6xl mx-auto w-full px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow content-start items-start">
 
     <!-- Left Column: Report Issue Form -->
-    <section class="lg:col-span-4">
-      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h2 data-i18n="formTitle" class="text-lg font-bold text-slate-900 mb-1">Report an Issue</h2>
-        <p data-i18n="formSubtitle" class="text-xs text-slate-500 mb-4">Log a local problem in under 60 seconds—no account needed.</p>
+    <section class="lg:col-span-5 xl:col-span-4 min-w-0" aria-labelledby="formHeading">
+      <div class="bg-white rounded-md border border-slate-300 border-t-4 border-t-blue-800">
+        <div class="px-5 pt-5 pb-4 border-b border-slate-200">
+          <h2 id="formHeading" data-i18n="formTitle" class="text-xl font-bold">Report an Issue</h2>
+          <p data-i18n="formSubtitle" class="text-sm text-slate-600 mt-1">Log a local problem in under 60 seconds. No account needed.</p>
+        </div>
 
-        <form id="issueForm" class="space-y-4">
+        <form id="issueForm" class="p-5 space-y-5">
           <div>
-            <label for="title" data-i18n="labelTitle" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Issue Title *</label>
+            <label for="title" data-i18n="labelTitle" class="block text-sm font-semibold mb-1.5">Issue Title *</label>
             <input id="title" type="text" required maxlength="100" data-i18n-placeholder="placeholderTitle" placeholder="e.g., Flickering streetlight near Gate 2"
-              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm bg-white" />
           </div>
 
           <div>
-            <label for="category" data-i18n="labelCategory" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Category *</label>
+            <label for="category" data-i18n="labelCategory" class="block text-sm font-semibold mb-1.5">Category *</label>
             <select id="category" required
-              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm bg-white">
               <option value="Streetlight" data-i18n="catStreetlight">Streetlight / Electrical</option>
               <option value="Pothole" data-i18n="catPothole">Road Pothole / Damage</option>
               <option value="Sanitation" data-i18n="catSanitation">Garbage / Sanitation</option>
@@ -76,56 +141,65 @@
           </div>
 
           <div>
-            <label for="location" data-i18n="labelLocation" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Ward / Landmark Location *</label>
+            <label for="location" data-i18n="labelLocation" class="block text-sm font-semibold mb-1.5">Ward / Landmark Location *</label>
             <input id="location" type="text" required maxlength="120" data-i18n-placeholder="placeholderLocation" placeholder="e.g., Ward 14, 4th Cross Main Road"
-              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm bg-white" />
           </div>
 
           <div>
-            <label for="description" data-i18n="labelDescription" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Description *</label>
-            <textarea id="description" rows="3" required maxlength="500" data-i18n-placeholder="placeholderDescription" placeholder="Briefly describe severity or safety impact..."
-              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            <label for="description" data-i18n="labelDescription" class="block text-sm font-semibold mb-1.5">Description *</label>
+            <textarea id="description" rows="4" required maxlength="500" data-i18n-placeholder="placeholderDescription" placeholder="Briefly describe severity or safety impact..."
+              class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm bg-white resize-y"></textarea>
           </div>
 
           <div>
-            <label for="photo" data-i18n="labelPhoto" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Photo Evidence (Optional, Max 5MB)</label>
-            <input id="photo" type="file" accept="image/jpeg,image/png,image/webp"
-              class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+            <label for="photo" data-i18n="labelPhoto" class="block text-sm font-semibold mb-1.5">Photo Evidence (Optional, Max 5MB)</label>
+            <p id="photoHint" data-i18n="photoHint" class="text-xs text-slate-600 mb-2">JPG, PNG or WebP. Location and camera data are removed before upload. Avoid faces and number plates.</p>
+            <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photoHint"
+              class="w-full text-sm text-slate-600 border border-dashed border-slate-400 rounded p-2 file:mr-3 file:py-2 file:px-3 file:rounded file:border file:border-solid file:border-slate-500 file:text-sm file:font-semibold file:bg-slate-100 file:text-slate-900 hover:file:bg-slate-200 file:cursor-pointer" />
           </div>
 
-          <button type="submit" id="submitBtn" data-i18n="submitBtn"
-            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg text-sm transition shadow-sm">
-            Submit Report
-          </button>
+          <div class="space-y-2">
+            <p data-i18n="publicNotice" class="text-xs text-slate-600">Your report and photo will be visible to the public.</p>
+            <button type="submit" id="submitBtn" data-i18n="submitBtn"
+              class="w-full bg-blue-800 hover:bg-blue-900 text-white font-semibold py-3 px-4 rounded text-base transition-colors disabled:opacity-70 disabled:cursor-wait">
+              Submit Report
+            </button>
+          </div>
 
-          <p id="formFeedback" class="text-xs text-center font-medium hidden"></p>
+          <p id="formFeedback" role="status" class="text-sm font-medium hidden"></p>
         </form>
       </div>
     </section>
 
     <!-- Right Column: Live Community Feed & Metrics -->
-    <section class="lg:col-span-8 space-y-6">
+    <section class="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0" aria-labelledby="feedHeading">
       <!-- Live Summary Counters -->
-      <div class="grid grid-cols-3 gap-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <p data-i18n="statTotalLabel" class="text-xs text-slate-500 font-medium">Total Reports</p>
-          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      <dl class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white px-4 py-3 rounded-md border border-slate-300 border-l-4 border-l-blue-800 flex flex-col">
+          <dt data-i18n="statTotalLabel" class="text-sm text-slate-600 font-medium">Total Reports</dt>
+          <dd id="statTotal" class="text-3xl font-bold tabular-nums mt-auto pt-1">-</dd>
         </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <p data-i18n="statProgressLabel" class="text-xs text-amber-600 font-medium">In Progress</p>
-          <p id="statProgress" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        <div class="bg-white px-4 py-3 rounded-md border border-slate-300 border-l-4 border-l-slate-500 flex flex-col">
+          <dt data-i18n="statSubmittedLabel" class="text-sm text-slate-600 font-medium">Submitted</dt>
+          <dd id="statSubmitted" class="text-3xl font-bold tabular-nums mt-auto pt-1">-</dd>
         </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <p data-i18n="statResolvedLabel" class="text-xs text-emerald-600 font-medium">Resolved</p>
-          <p id="statResolved" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+        <div class="bg-white px-4 py-3 rounded-md border border-slate-300 border-l-4 border-l-amber-500 flex flex-col">
+          <dt data-i18n="statProgressLabel" class="text-sm text-slate-600 font-medium">In Progress</dt>
+          <dd id="statProgress" class="text-3xl font-bold tabular-nums mt-auto pt-1">-</dd>
         </div>
-      </div>
+        <div class="bg-white px-4 py-3 rounded-md border border-slate-300 border-l-4 border-l-emerald-700 flex flex-col">
+          <dt data-i18n="statResolvedLabel" class="text-sm text-slate-600 font-medium">Resolved</dt>
+          <dd id="statResolved" class="text-3xl font-bold tabular-nums mt-auto pt-1">-</dd>
+        </div>
+      </dl>
 
       <!-- Filter Bar -->
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <h2 data-i18n="feedTitle" class="font-bold text-slate-900 text-base">Live Neighborhood Feed</h2>
-        <div class="flex flex-wrap gap-2">
-          <select id="filterCategory" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+      <div class="border-b-2 border-slate-900 pb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="feedHeading" data-i18n="feedTitle" class="text-xl font-bold">Live Neighborhood Feed</h2>
+        <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+          <select id="filterCategory" data-i18n-aria="filterCategoryLabel" aria-label="Filter by category"
+            class="flex-1 sm:flex-none min-w-0 border border-slate-500 rounded px-3 py-2 text-sm bg-white">
             <option value="All" data-i18n="allCategories">All Categories</option>
             <option value="Streetlight" data-i18n="catShortStreetlight">Streetlight</option>
             <option value="Pothole" data-i18n="catShortPothole">Pothole</option>
@@ -134,7 +208,8 @@
             <option value="Other" data-i18n="catShortOther">Other</option>
           </select>
 
-          <select id="filterStatus" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+          <select id="filterStatus" data-i18n-aria="filterStatusLabel" aria-label="Filter by status"
+            class="flex-1 sm:flex-none min-w-0 border border-slate-500 rounded px-3 py-2 text-sm bg-white">
             <option value="All" data-i18n="allStatuses">All Statuses</option>
             <option value="Submitted" data-i18n="statusSubmitted">Submitted</option>
             <option value="In Progress" data-i18n="statusInProgress">In Progress</option>
@@ -144,35 +219,109 @@
       </div>
 
       <!-- Issues List Container -->
-      <div id="issuesContainer" class="space-y-4">
-        <p data-i18n="loadingText" class="text-sm text-slate-500 text-center py-8">Loading community reports...</p>
+      <div id="issuesContainer" class="space-y-4" aria-busy="true">
+        <div class="flex items-center justify-center gap-3 py-10 text-sm text-slate-600">
+          <span class="spinner" aria-hidden="true"></span>
+          <p data-i18n="loadingText">Loading community reports...</p>
+        </div>
       </div>
     </section>
   </main>
 
+  <!-- Footer -->
+  <footer data-page-region class="bg-white border-t-4 border-slate-900 mt-4">
+    <div class="max-w-6xl mx-auto px-4 py-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p class="font-bold">LocalLens</p>
+        <p data-i18n="footerNote" class="text-sm text-slate-600">Student or demo project. Not an official municipal service.</p>
+      </div>
+      <nav data-i18n-aria="legalNav" aria-label="Legal" class="flex flex-wrap gap-x-6 gap-y-2">
+        <button type="button" id="openPrivacyBtn" data-i18n="privacyLink" class="text-sm font-semibold text-blue-800 underline underline-offset-4 hover:text-blue-950">Privacy Policy</button>
+        <button type="button" id="openTermsBtn" data-i18n="termsLink" class="text-sm font-semibold text-blue-800 underline underline-offset-4 hover:text-blue-950">Terms of Use</button>
+      </nav>
+    </div>
+  </footer>
+
   <!-- Admin Login Modal -->
-  <div id="adminModal" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
-      <div class="flex justify-between items-center mb-4">
-        <h3 data-i18n="modalTitle" class="font-bold text-slate-900">Municipal Admin Login</h3>
-        <button id="closeAdminModalBtn" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+  <div id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalHeading"
+    class="hidden fixed inset-0 bg-slate-900/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-md border-t-4 border-blue-800 max-w-sm w-full p-6 shadow-xl my-auto">
+      <div class="flex justify-between items-start gap-3 mb-5">
+        <h2 id="adminModalHeading" data-i18n="modalTitle" class="text-lg font-bold">Municipal Admin Login</h2>
+        <button type="button" id="closeAdminModalBtn" data-i18n-aria="closeLabel" aria-label="Close" class="p-1 rounded text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
       </div>
       <form id="adminLoginForm" class="space-y-4">
         <div>
-          <label for="adminEmail" data-i18n="modalEmail" class="block text-xs font-semibold text-slate-600 mb-1">Admin Email</label>
-          <input id="adminEmail" type="email" required placeholder="admin@locallens.org"
-            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <label for="adminEmail" data-i18n="modalEmail" class="block text-sm font-semibold mb-1.5">Admin Email</label>
+          <input id="adminEmail" type="email" required autocomplete="username"
+            class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm" />
         </div>
         <div>
-          <label for="adminPassword" data-i18n="modalPassword" class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-          <input id="adminPassword" type="password" required placeholder="••••••••"
-            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <label for="adminPassword" data-i18n="modalPassword" class="block text-sm font-semibold mb-1.5">Password</label>
+          <input id="adminPassword" type="password" required autocomplete="current-password"
+            class="w-full border border-slate-500 rounded px-3 py-2.5 text-base sm:text-sm" />
         </div>
-        <p id="loginError" class="text-xs text-rose-600 hidden"></p>
-        <button type="submit" data-i18n="modalSignIn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2 rounded-lg text-sm">
+        <p id="loginError" role="alert" class="text-sm font-medium text-red-700 hidden"></p>
+        <button type="submit" id="loginSubmitBtn" data-i18n="modalSignIn" class="w-full bg-slate-900 hover:bg-slate-700 text-white font-semibold py-2.5 rounded text-sm transition-colors disabled:opacity-70 disabled:cursor-wait">
           Sign In as Admin
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- Privacy Policy Modal -->
+  <div id="privacyModal" role="dialog" aria-modal="true" aria-labelledby="privacyHeading"
+    class="hidden fixed inset-0 bg-slate-900/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-md border-t-4 border-blue-800 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl">
+      <div class="flex justify-between items-start gap-3 px-6 py-4 border-b border-slate-200">
+        <h2 id="privacyHeading" data-i18n="privacyLink" class="text-lg font-bold">Privacy Policy</h2>
+        <button type="button" data-close-modal data-i18n-aria="closeLabel" aria-label="Close" class="p-1 rounded text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div tabindex="0" class="px-6 py-4 overflow-y-auto text-sm leading-relaxed text-slate-700 [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-4 [&_h3:first-child]:mt-0 [&_p]:mt-1">
+        <h3 data-i18n="ppAboutHead">About this project</h3>
+        <p data-i18n="ppAbout"></p>
+        <h3 data-i18n="ppAccountsHead">No resident accounts</h3>
+        <p data-i18n="ppAccounts"></p>
+        <h3 data-i18n="ppDataHead">What a report stores</h3>
+        <p data-i18n="ppData"></p>
+        <h3 data-i18n="ppPhotoHead">Photo guidelines</h3>
+        <p data-i18n="ppPhoto"></p>
+        <h3 data-i18n="ppBrowserHead">Administrator sign-in and browser storage</h3>
+        <p data-i18n="ppBrowser"></p>
+        <h3 data-i18n="ppProvidersHead">Service providers</h3>
+        <p data-i18n="ppProviders"></p>
+        <h3 data-i18n="ppRemovalHead">Retention and removal</h3>
+        <p data-i18n="ppRemoval"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Terms of Use Modal -->
+  <div id="termsModal" role="dialog" aria-modal="true" aria-labelledby="termsHeading"
+    class="hidden fixed inset-0 bg-slate-900/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-md border-t-4 border-blue-800 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl">
+      <div class="flex justify-between items-start gap-3 px-6 py-4 border-b border-slate-200">
+        <h2 id="termsHeading" data-i18n="termsLink" class="text-lg font-bold">Terms of Use</h2>
+        <button type="button" data-close-modal data-i18n-aria="closeLabel" aria-label="Close" class="p-1 rounded text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div tabindex="0" class="px-6 py-4 overflow-y-auto text-sm leading-relaxed text-slate-700 [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-4 [&_h3:first-child]:mt-0 [&_p]:mt-1">
+        <h3 data-i18n="tosDemoHead">Demo status</h3>
+        <p data-i18n="tosDemo"></p>
+        <h3 data-i18n="tosEmergencyHead">Not for emergencies</h3>
+        <p data-i18n="tosEmergency"></p>
+        <h3 data-i18n="tosRulesHead">Acceptable reporting</h3>
+        <p data-i18n="tosRules"></p>
+        <h3 data-i18n="tosModerationHead">Moderation</h3>
+        <p data-i18n="tosModeration"></p>
+        <h3 data-i18n="tosAvailabilityHead">Availability</h3>
+        <p data-i18n="tosAvailability"></p>
+      </div>
     </div>
   </div>
 
