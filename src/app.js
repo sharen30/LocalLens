@@ -8,6 +8,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_PHOTO_SIDE = 4096;
 const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const PAGE_SIZE = 1000;
 const DATE_LOCALES = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
 
 let allIssues = [];
@@ -19,6 +20,7 @@ let formMessage = null; // { key, colorClass, detail }
 let loginMessage = null; // { key, detail }
 let isSubmitting = false;
 let isSigningIn = false;
+let uploadedPhoto = null; // { file, url }: reused if saving the report has to be retried
 
 // Multilingual Dictionary (English, Hindi, Kannada)
 const translations = {
@@ -84,6 +86,8 @@ const translations = {
     confirmDelete: 'Remove this report permanently?',
     errUpdate: 'Update failed.',
     errDelete: 'Delete failed.',
+    errNoChange: 'No report was changed. Check your admin permissions; the report may also have been removed already.',
+    warnPhotoKept: 'The report was deleted, but its photo file was not removed from storage.',
     modalTitle: 'Municipal Admin Login',
     modalEmail: 'Admin Email',
     modalPassword: 'Password',
@@ -108,7 +112,7 @@ const translations = {
     ppProvidersHead: 'Service providers',
     ppProviders: 'Supabase handles reports, photos and administrator sign-in. Page libraries are loaded from cdn.tailwindcss.com and cdn.jsdelivr.net. These providers and the website host receive technical connection data such as your IP address, and may log it under their own policies. The LocalLens code adds no advertising or analytics trackers.',
     ppRemovalHead: 'Retention and removal',
-    ppRemoval: 'Reports are not deleted automatically. When an administrator deletes a report, the report record is removed, but its uploaded photo file is not automatically deleted and may remain available through its direct link. No contact address is listed for removal requests.',
+    ppRemoval: 'Reports are not deleted automatically. When an administrator deletes a report, the report record is removed and the app also tries to delete its uploaded photo. If that fails, or if a report could not be saved after its photo was uploaded, the photo file may remain available through its direct link. No contact address is listed for removal requests.',
     tosDemoHead: 'Demo status',
     tosDemo: 'Submitting a report here does not file an official complaint. There is no guarantee that a report will be reviewed, acted on or resolved. Status labels are set by the administrators of this project.',
     tosEmergencyHead: 'Not for emergencies',
@@ -182,6 +186,8 @@ const translations = {
     confirmDelete: 'क्या आप इस रिपोर्ट को स्थायी रूप से हटाना चाहते हैं?',
     errUpdate: 'स्थिति अपडेट नहीं हो सकी।',
     errDelete: 'रिपोर्ट हटाई नहीं जा सकी।',
+    errNoChange: 'किसी रिपोर्ट में बदलाव नहीं हुआ। अपनी एडमिन अनुमतियां जांचें; हो सकता है रिपोर्ट पहले ही हटाई जा चुकी हो।',
+    warnPhotoKept: 'रिपोर्ट हटा दी गई, लेकिन उसकी फोटो फ़ाइल स्टोरेज से नहीं हटी।',
     modalTitle: 'नगरपालिका एडमिन लॉगिन',
     modalEmail: 'एडमिन ईमेल',
     modalPassword: 'पासवर्ड',
@@ -206,7 +212,7 @@ const translations = {
     ppProvidersHead: 'सेवा प्रदाता',
     ppProviders: 'रिपोर्ट, फोटो और एडमिन साइन इन Supabase द्वारा संभाले जाते हैं। पेज की लाइब्रेरी cdn.tailwindcss.com और cdn.jsdelivr.net से लोड होती हैं। इन प्रदाताओं और वेबसाइट होस्ट को आपका IP पता जैसा तकनीकी कनेक्शन डेटा मिलता है, जिसे वे अपनी नीतियों के अनुसार दर्ज कर सकते हैं। LocalLens का कोड कोई विज्ञापन या एनालिटिक्स ट्रैकर नहीं जोड़ता।',
     ppRemovalHead: 'डेटा रखना और हटाना',
-    ppRemoval: 'रिपोर्ट अपने आप नहीं हटाई जातीं। जब एडमिन कोई रिपोर्ट हटाता है, तो रिपोर्ट का रिकॉर्ड हट जाता है, लेकिन अपलोड की गई फोटो फ़ाइल अपने आप नहीं हटती और सीधे लिंक से उपलब्ध रह सकती है। हटाने के अनुरोध के लिए कोई संपर्क पता नहीं दिया गया है।',
+    ppRemoval: 'रिपोर्ट अपने आप नहीं हटाई जातीं। जब एडमिन कोई रिपोर्ट हटाता है, तो रिपोर्ट का रिकॉर्ड हट जाता है और ऐप उसकी अपलोड की गई फोटो को भी हटाने का प्रयास करता है। यदि यह विफल हो जाए, या फोटो अपलोड होने के बाद रिपोर्ट सहेजी न जा सके, तो फोटो फ़ाइल सीधे लिंक से उपलब्ध रह सकती है। हटाने के अनुरोध के लिए कोई संपर्क पता नहीं दिया गया है।',
     tosDemoHead: 'डेमो स्थिति',
     tosDemo: 'यहां रिपोर्ट जमा करने से कोई आधिकारिक शिकायत दर्ज नहीं होती। इस बात की कोई गारंटी नहीं है कि रिपोर्ट की समीक्षा, उस पर कार्रवाई या उसका समाधान होगा। स्थिति इस परियोजना के एडमिन तय करते हैं।',
     tosEmergencyHead: 'आपात स्थिति के लिए नहीं',
@@ -280,6 +286,8 @@ const translations = {
     confirmDelete: 'ಈ ವರದಿಯನ್ನು ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಬೇಕೇ?',
     errUpdate: 'ಸ್ಥಿತಿ ನವೀಕರಣ ವಿಫಲವಾಗಿದೆ.',
     errDelete: 'ವರದಿಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+    errNoChange: 'ಯಾವುದೇ ವರದಿ ಬದಲಾಗಿಲ್ಲ. ನಿಮ್ಮ ಅಡ್ಮಿನ್ ಅನುಮತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ; ವರದಿಯನ್ನು ಈಗಾಗಲೇ ತೆಗೆದುಹಾಕಿರಲೂಬಹುದು.',
+    warnPhotoKept: 'ವರದಿಯನ್ನು ಅಳಿಸಲಾಗಿದೆ, ಆದರೆ ಅದರ ಫೋಟೋ ಫೈಲ್ ಸಂಗ್ರಹಣೆಯಿಂದ ತೆಗೆದುಹಾಕಲ್ಪಟ್ಟಿಲ್ಲ.',
     modalTitle: 'ಪುರಸಭೆ ಅಡ್ಮಿನ್ ಲಾಗಿನ್',
     modalEmail: 'ಅಡ್ಮಿನ್ ಇಮೇಲ್',
     modalPassword: 'ಪಾಸ್‌ವರ್ಡ್',
@@ -304,7 +312,7 @@ const translations = {
     ppProvidersHead: 'ಸೇವಾ ಪೂರೈಕೆದಾರರು',
     ppProviders: 'ವರದಿಗಳು, ಫೋಟೋಗಳು ಮತ್ತು ಅಡ್ಮಿನ್ ಸೈನ್ ಇನ್ ಅನ್ನು Supabase ನಿರ್ವಹಿಸುತ್ತದೆ. ಪುಟದ ಲೈಬ್ರರಿಗಳನ್ನು cdn.tailwindcss.com ಮತ್ತು cdn.jsdelivr.net ನಿಂದ ಲೋಡ್ ಮಾಡಲಾಗುತ್ತದೆ. ಈ ಪೂರೈಕೆದಾರರು ಮತ್ತು ವೆಬ್‌ಸೈಟ್ ಹೋಸ್ಟ್ ನಿಮ್ಮ IP ವಿಳಾಸದಂತಹ ತಾಂತ್ರಿಕ ಸಂಪರ್ಕ ಮಾಹಿತಿಯನ್ನು ಪಡೆಯುತ್ತಾರೆ ಮತ್ತು ತಮ್ಮ ನೀತಿಗಳ ಪ್ರಕಾರ ಅದನ್ನು ದಾಖಲಿಸಬಹುದು. LocalLens ಕೋಡ್ ಯಾವುದೇ ಜಾಹೀರಾತು ಅಥವಾ ವಿಶ್ಲೇಷಣಾ ಟ್ರ್ಯಾಕರ್‌ಗಳನ್ನು ಸೇರಿಸುವುದಿಲ್ಲ.',
     ppRemovalHead: 'ಉಳಿಸಿಕೊಳ್ಳುವಿಕೆ ಮತ್ತು ತೆಗೆದುಹಾಕುವಿಕೆ',
-    ppRemoval: 'ವರದಿಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳಿಸಲ್ಪಡುವುದಿಲ್ಲ. ಅಡ್ಮಿನ್ ವರದಿಯನ್ನು ಅಳಿಸಿದಾಗ ವರದಿಯ ದಾಖಲೆ ತೆಗೆದುಹಾಕಲ್ಪಡುತ್ತದೆ, ಆದರೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಫೋಟೋ ಫೈಲ್ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳಿಸಲ್ಪಡುವುದಿಲ್ಲ ಮತ್ತು ನೇರ ಲಿಂಕ್ ಮೂಲಕ ಲಭ್ಯವಿರಬಹುದು. ತೆಗೆದುಹಾಕುವ ವಿನಂತಿಗಳಿಗೆ ಯಾವುದೇ ಸಂಪರ್ಕ ವಿಳಾಸವನ್ನು ನೀಡಲಾಗಿಲ್ಲ.',
+    ppRemoval: 'ವರದಿಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳಿಸಲ್ಪಡುವುದಿಲ್ಲ. ಅಡ್ಮಿನ್ ವರದಿಯನ್ನು ಅಳಿಸಿದಾಗ ವರದಿಯ ದಾಖಲೆ ತೆಗೆದುಹಾಕಲ್ಪಡುತ್ತದೆ ಮತ್ತು ಆ್ಯಪ್ ಅದರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಫೋಟೋವನ್ನು ಸಹ ಅಳಿಸಲು ಪ್ರಯತ್ನಿಸುತ್ತದೆ. ಅದು ವಿಫಲವಾದರೆ, ಅಥವಾ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಆದ ನಂತರ ವರದಿಯನ್ನು ಉಳಿಸಲಾಗದಿದ್ದರೆ, ಫೋಟೋ ಫೈಲ್ ನೇರ ಲಿಂಕ್ ಮೂಲಕ ಲಭ್ಯವಿರಬಹುದು. ತೆಗೆದುಹಾಕುವ ವಿನಂತಿಗಳಿಗೆ ಯಾವುದೇ ಸಂಪರ್ಕ ವಿಳಾಸವನ್ನು ನೀಡಲಾಗಿಲ್ಲ.',
     tosDemoHead: 'ಡೆಮೊ ಸ್ಥಿತಿ',
     tosDemo: 'ಇಲ್ಲಿ ವರದಿ ಸಲ್ಲಿಸುವುದರಿಂದ ಅಧಿಕೃತ ದೂರು ದಾಖಲಾಗುವುದಿಲ್ಲ. ವರದಿಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ, ಅದರ ಮೇಲೆ ಕ್ರಮ ಕೈಗೊಳ್ಳಲಾಗುತ್ತದೆ ಅಥವಾ ಪರಿಹರಿಸಲಾಗುತ್ತದೆ ಎಂಬ ಯಾವುದೇ ಖಾತರಿ ಇಲ್ಲ. ಸ್ಥಿತಿಯನ್ನು ಈ ಯೋಜನೆಯ ಅಡ್ಮಿನ್‌ಗಳು ನಿಗದಿಪಡಿಸುತ್ತಾರೆ.',
     tosEmergencyHead: 'ತುರ್ತು ಪರಿಸ್ಥಿತಿಗಳಿಗೆ ಅಲ್ಲ',
@@ -431,19 +439,34 @@ function updateAdminUI() {
   renderIssues();
 }
 
-// Fetch all issues from Supabase
+// Fetch all issues from Supabase, page by page, so the row cap does not truncate the feed
 async function fetchIssues() {
-  const { data, error } = await db
-    .from('issues')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const rows = new Map();
+  let offset = 0;
 
-  if (error) {
-    feedState = 'error';
-    feedErrorDetail = error.message;
-  } else {
-    feedState = 'ready';
-    allIssues = data || [];
+  while (true) {
+    const { data, error, count } = await db
+      .from('issues')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) {
+      feedState = 'error';
+      feedErrorDetail = error.message;
+      break;
+    }
+
+    // Keyed by id: a report added mid-fetch can shift a row onto the next page
+    data.forEach(row => rows.set(row.id, row));
+    offset += data.length;
+
+    if (data.length === 0 || offset >= count) {
+      feedState = 'ready';
+      allIssues = [...rows.values()];
+      break;
+    }
   }
 
   updateStats();
@@ -572,7 +595,6 @@ function renderIssues() {
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span class="text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-sm">${escapeHTML(translateCategory(issue.category))}</span>
-              <span class="text-xs text-slate-600 tabular-nums">#${escapeHTML(issue.id)}</span>
               <time datetime="${escapeHTML(issue.created_at)}" class="text-xs text-slate-600">${escapeHTML(formatDate(issue.created_at))}</time>
             </div>
             <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-sm border ${view.badge}">
@@ -664,20 +686,24 @@ issueForm.addEventListener('submit', async (e) => {
       if (!PHOTO_TYPES[photoFile.type]) throw new FormError('errImageType');
       if (photoFile.size > MAX_PHOTO_BYTES) throw new FormError('errImageSize');
 
-      const cleanPhoto = await stripPhotoMetadata(photoFile);
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${PHOTO_TYPES[cleanPhoto.type]}`;
+      if (uploadedPhoto?.file !== photoFile) {
+        const cleanPhoto = await stripPhotoMetadata(photoFile);
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${PHOTO_TYPES[cleanPhoto.type]}`;
 
-      const { error: uploadError } = await db.storage
-        .from('issue-images')
-        .upload(fileName, cleanPhoto, { contentType: cleanPhoto.type });
+        const { error: uploadError } = await db.storage
+          .from('issue-images')
+          .upload(fileName, cleanPhoto, { contentType: cleanPhoto.type });
 
-      if (uploadError) throw uploadError;
+        if (uploadError) throw uploadError;
 
-      const { data: urlData } = db.storage
-        .from('issue-images')
-        .getPublicUrl(fileName);
+        const { data: urlData } = db.storage
+          .from('issue-images')
+          .getPublicUrl(fileName);
 
-      imageUrl = urlData.publicUrl;
+        uploadedPhoto = { file: photoFile, url: urlData.publicUrl };
+      }
+
+      imageUrl = uploadedPhoto.url;
     }
 
     const { error: insertError } = await db
@@ -686,6 +712,7 @@ issueForm.addEventListener('submit', async (e) => {
 
     if (insertError) throw insertError;
 
+    uploadedPhoto = null;
     issueForm.reset();
     showFeedback('submitSuccess', 'text-emerald-800');
     await fetchIssues();
@@ -709,28 +736,57 @@ function setCardBusy(id, busy) {
 // Admin State Transition Function
 window.updateStatus = async (id, newStatus) => {
   setCardBusy(id, true);
-  const { error } = await db
+  const { data, error } = await db
     .from('issues')
     .update({ status: newStatus })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
 
   if (error) {
     setCardBusy(id, false);
     alert(`${t('errUpdate')} ${error.message}`);
     return;
   }
+  // Row Level Security can block a change without returning an error
+  if (!data.length) alert(t('errNoChange'));
   await fetchIssues();
 };
+
+// Remove a deleted report's photo. Returns false if the file is still in storage.
+async function removePhoto(report) {
+  const bucket = db.storage.from('issue-images');
+  const prefix = bucket.getPublicUrl('').data.publicUrl;
+  const url = report.image_url;
+  if (!url || !url.startsWith(prefix)) return true; // no photo in this bucket
+
+  // Never delete a file that another report still shows
+  if (allIssues.some(i => i.id !== report.id && i.image_url === url)) return false;
+
+  const fileName = url.slice(prefix.length);
+  if (!/^\d+-[^/?#]+$/.test(fileName)) return false;
+
+  try {
+    const { data, error } = await bucket.remove([decodeURIComponent(fileName)]);
+    return !error && data.length > 0;
+  } catch {
+    return false;
+  }
+}
 
 // Admin Moderation Delete Function
 window.deleteIssue = async (id) => {
   if (!confirm(t('confirmDelete'))) return;
   setCardBusy(id, true);
-  const { error } = await db.from('issues').delete().eq('id', id);
+  const { data, error } = await db.from('issues').delete().eq('id', id).select('id, image_url');
   if (error) {
     setCardBusy(id, false);
     alert(`${t('errDelete')} ${error.message}`);
     return;
+  }
+  if (!data.length) {
+    alert(t('errNoChange'));
+  } else if (!(await removePhoto(data[0]))) {
+    alert(t('warnPhotoKept'));
   }
   await fetchIssues();
 };
